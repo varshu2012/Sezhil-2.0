@@ -1,0 +1,65 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "operators": {
+      "$uid": {
+        ".read": "auth != null && auth.uid == $uid"
+      }
+    },
+    "scans": {
+      "$uid": {
+        ".read": "auth != null && auth.uid == $uid && root.child('operators').child($uid).val() == true",
+        "$key": {
+          ".write": "auth != null && auth.uid == $uid && root.child('operators').child($uid).val() == true && !data.exists() && newData.exists() && $key.matches(/^B[0-9]{1,5}V[0-9]{1,5}P[0-9]{1,5}-[0-9]{13}$/)",
+          ".validate": "newData.hasChildren(['id','time','leaves','tomatoes','flowers','buds','fruits','greenPct','condition','confidence','regions','stage','version'])",
+          "id": {
+            ".validate": "newData.isString() && newData.val().matches(/^B[0-9]{1,5}V[0-9]{1,5}P[0-9]{1,5}$/)"
+          },
+          "stage": {
+            ".validate": "newData.isString() && newData.val().matches(/^(Vegetative|Budding|Flowering|Fruiting|Ripening)$/)"
+          },
+          "$other": {
+            ".validate": false
+          },
+          "time": {
+            ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 9999999999999"
+          },
+          "leaves": {
+            ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 99999"
+          },
+          "tomatoes": {
+            ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 99999"
+          },
+          "flowers": {
+            ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 99999"
+          },
+          "buds": {
+            ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 99999"
+          },
+          "fruits": {
+            ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 99999"
+          },
+          "greenPct": {
+            ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 100"
+          },
+          "health": {
+            ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 100"
+          },
+          "condition": {
+            ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= -1 && newData.val() <= 9"
+          },
+          "confidence": {
+            ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 100"
+          },
+          "regions": {
+            ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 5"
+          },
+          "version": {
+            ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 0 && newData.val() <= 1"
+          }
+        }
+      }
+    }
+  }
+}

@@ -47,6 +47,9 @@
                 <button class="nav-btn active" data-tab="dashboard">
                     <i class="fa-solid fa-house-chimney"></i> Dashboard
                 </button>
+                <button class="nav-btn" data-tab="scan">
+                    <i class="fa-solid fa-camera"></i> Image scan
+                </button>
                 <button class="nav-btn" data-tab="requirements">
                     <i class="fa-solid fa-droplet"></i> Crop Requirements
                 </button>
@@ -81,6 +84,11 @@
                 <div class="dataset-mode-pill" id="mode-pill"><i class="fa-solid fa-satellite-dish"></i> CHECKING EDGE NODE</div>
                 <span class="dataset-mode-desc" id="mode-desc"><i class="fa-solid fa-circle-info"></i> Looking for captures from the Raspberry Pi…</span>
             </div>
+
+            <main class="dashboard tab-page hidden-tab" id="tab-scan" style="padding:0;height:100%">
+                <iframe id="local-scanner" title="Tomato image scan" allow="camera 'self'"
+                        style="width:100%;height:100%;border:0;flex:1"></iframe>
+            </main>
 
             <!-- ================= TAB 1: DASHBOARD ================= -->
             <main class="dashboard tab-page active-tab" id="tab-dashboard">
@@ -151,15 +159,15 @@
                 <div class="card remote-inference-card">
                     <div class="card-header-split">
                         <div class="card-title-group">
-                            <h3 class="card-title"><i class="fa-solid fa-microscope text-emerald"></i> Leaf Image Upload & Computer Vision Analysis</h3>
-                            <p class="card-subtitle">Upload crop leaf photo to process with OpenCV analysis engine</p>
+                            <h3 class="card-title"><i class="fa-solid fa-microscope text-emerald"></i> Leaf Image Scan & Computer Vision Analysis</h3>
+                            <p class="card-subtitle">Choose a leaf photo to scan on this device with MediaPipe</p>
                         </div>
                         <div class="model-header-actions">
                             <button type="button" class="btn-sample-image" id="btn-load-sample">
                                 <i class="fa-solid fa-wand-magic-sparkles text-amber"></i> Try Demo Leaf Image (Synthetic Test)
                             </button>
                             <div class="model-badge">
-                                <i class="fa-solid fa-eye"></i> OpenCV Leaf Engine
+                                <i class="fa-solid fa-eye"></i> MediaPipe Leaf Engine
                             </div>
                         </div>
                     </div>
@@ -191,16 +199,16 @@
                             <div class="server-target-info">
                                 <div class="info-row">
                                     <span class="info-label"><i class="fa-solid fa-file-image"></i> File Status:</span>
-                                    <span class="info-value" id="meta-filename">No image selected (Ready for upload)</span>
+                                    <span class="info-value" id="meta-filename">No image selected (Ready to scan)</span>
                                 </div>
                                 <div class="info-row">
-                                    <span class="info-label"><i class="fa-solid fa-network-wired"></i> Target Server:</span>
+                                    <span class="info-label"><i class="fa-solid fa-network-wired"></i> Processing:</span>
                                     <span class="info-value text-emerald" id="meta-server-target">--</span>
                                 </div>
                             </div>
 
                             <button type="button" id="btn-run-inference" class="btn-action-primary" disabled>
-                                <i class="fa-solid fa-bolt"></i> Step 2: Analyze Leaf (OpenCV Engine)
+                                <i class="fa-solid fa-bolt"></i> Step 2: Analyze Leaf (MediaPipe)
                             </button>
 
                             <!-- RESULTS CARD (Hidden until uploaded & tested) -->

@@ -1,7 +1,7 @@
 /* 
  * AgriPrecision AI — Unified Frontend Application Engine
  * Matches React App Component & Vanilla JS Dashboard Interop
- * Connects to FastAPI Backend at http://127.0.0.1:8000 (/predict & /api/predict-image)
+ * Connects to FastAPI Backend at http://127.0.0.1:8000
  */
 
 // Default API base = the host this page was served from, port 8000.
@@ -65,7 +65,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const apiInput = document.getElementById("api-server-url");
     const settingsInput = document.getElementById("settings-api-url");
     if (apiInput && !apiInput.value) apiInput.value = defaultApiBase();
-    setText("meta-server-target", `${getApiBase()}/api/predict-image`);
+    setText("meta-server-target", "On this device");
     if (settingsInput) {
         settingsInput.value = getApiBase();
         settingsInput.addEventListener("change", () => {
@@ -117,6 +117,8 @@ function initNavigation() {
             const targetPage = document.getElementById(`tab-${targetTab}`);
 
             if (!targetPage) return;
+            if (targetTab === "scan") loadLocalScanner();
+            else document.getElementById("local-scanner").contentWindow?.dispatchEvent(new Event("pause-preview"));
 
             if (leafOverlay) leafOverlay.classList.add("active");
 
@@ -151,6 +153,12 @@ function initRefreshButton() {
 
 // --- FETCH LIVE DASHBOARD DATA FROM BACKEND ---
 async function loadDashboardData() {
+    if (location.hostname.endsWith(".github.io") && getApiBase() === location.origin) {
+        setEdgeOffline("Use Image scan for local analysis. Live sensor readings require a configured data source.");
+        setText("mode-pill", "LOCAL SCANNING");
+        setText("server-status-badge", "Static site");
+        return;
+    }
     try {
         const base = getApiBase();
         const apiPath = base.endsWith("/api") ? base : `${base}/api`;
@@ -583,16 +591,13 @@ function setText(id, val) {
 
 // --- SERVER CONNECTION HANDLER ---
 function initServerConnect() {
-    const input = document.getElementById("api-server-url");
     const connectBtn = document.getElementById("btn-ping-server");
     const badge = document.getElementById("server-status-badge");
-    const metaTarget = document.getElementById("meta-server-target");
 
     if (connectBtn) {
         connectBtn.addEventListener("click", async () => {
             connectBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Connecting...';
             const base = getApiBase();
-            if (metaTarget) metaTarget.textContent = `${base}/predict`;
 
             try {
                 const apiPath = base.endsWith("/api") ? base : `${base}/api`;
@@ -616,12 +621,6 @@ function initServerConnect() {
         });
     }
 
-    if (input) {
-        input.addEventListener("change", () => {
-            const base = getApiBase();
-            if (metaTarget) metaTarget.textContent = `${base}/predict`;
-        });
-    }
 }
 
 // --- CROP IMAGE UPLOADER & CV ANALYSIS ---
@@ -721,7 +720,9 @@ function initImageUpload() {
     if (runBtn) {
         runBtn.addEventListener("click", () => {
             if (selectedCropFile) {
-                uploadAndTestCropImage(selectedCropFile);
+                const file = selectedCropFile;
+                document.querySelector('[data-tab="scan"]').click();
+                loadLocalScanner(file);
             }
         });
     }
@@ -746,173 +747,19 @@ function initImageUpload() {
     }
 }
 
-async function uploadAndTestCropImage(file) {
-    const runBtn = document.getElementById("btn-run-inference");
-    const resultsBox = document.getElementById("inference-results");
-    if (runBtn) {
-        runBtn.disabled = true;
-        runBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Analyzing Leaf (OpenCV Engine)...';
-    }
-
-    const formData = new FormData();
-    formData.append("file", file);
-
-    const base = getApiBase();
-
-    try {
-        let res = await fetch(`${base}/predict`, {
-            method: "POST",
-            body: formData
-        });
-
-        if (!res.ok) {
-            res = await fetch(`${base}/api/predict-image`, {
-                method: "POST",
-                body: formData
-            });
-        }
-
-        if (!res.ok) {
-            const errData = await res.json().catch(() => ({}));
-            alert(`Error from model server: ${errData.detail || 'Analysis failed'}`);
-            return;
-        }
-
-        const data = await res.json();
-        
-        const predObj = data.prediction || {};
-        const diseaseRaw = predObj.disease || data.predictions?.disease_detected || "Tomato___healthy";
-        const classId = predObj.class_id ?? data.predictions?.class_id ?? null;
-        const confidenceVal = predObj.confidence ?? data.predictions?.disease_confidence ?? 0.0;
-        const confPct = confidenceVal > 1.0 ? confidenceVal : confidenceVal * 100.0;
-
-        const xaiObj = data.explainability || data.explainable_ai || {};
-        const xaiMethod = xaiObj.method || "Symptom Heatmap";
-        const heatmapUrl = xaiObj.heatmap_url || null;
-
-        const healthScore = data.predictions?.health_score;
-        const canopyArea = data.predictions?.canopy_area_cm2;
-        const waterReq = data.predictions?.water_requirement_ml;
-        const fertDose = data.predictions?.fertilizer_dosage_g;
-        const growthRate = data.predictions?.predicted_growth_rate;
-
-        const diseaseFormatted = formatDiseaseName(diseaseRaw);
-        const wasRejected = !!data.rejected;
-        const wasUncertain = !!data.uncertain;
-        const isDiseased = !wasRejected && (classId !== 9) && !diseaseFormatted.toLowerCase().includes("healthy");
-        const clfName = data.classifier === "cnn" ? "Trained CNN" : "Rule-based OpenCV";
-
-        if (resultsBox) resultsBox.style.display = "block";
-
-        const diseaseBadge = document.getElementById("res-disease-tag");
-        if (diseaseBadge) {
-            if (wasRejected) {
-                diseaseBadge.className = "disease-badge";
-                diseaseBadge.innerHTML = `<i class="fa-solid fa-ban"></i> No plant detected`;
-            } else if (wasUncertain) {
-                diseaseBadge.className = "disease-badge alert-warning";
-                diseaseBadge.innerHTML = `<i class="fa-solid fa-circle-question"></i> Uncertain — likely ${diseaseFormatted}`;
-            } else {
-                diseaseBadge.className = isDiseased ? "disease-badge alert-danger" : "disease-badge";
-                diseaseBadge.innerHTML = `<i class="fa-solid ${isDiseased ? 'fa-triangle-exclamation' : 'fa-shield-virus'}"></i> ${diseaseFormatted}`;
-            }
-        }
-
-        setText("res-conf-val", confPct > 0 ? `${confPct.toFixed(1)}% Confidence` : "--% Confidence");
-
-        const classIdEl = document.getElementById("res-class-id");
-        if (classIdEl) {
-            classIdEl.style.display = "inline-flex";
-            classIdEl.innerHTML = classId == null ? `<i class="fa-solid fa-hashtag"></i> ${clfName}` : `<i class="fa-solid fa-hashtag"></i> Class ${classId} · ${clfName}`;
-        }
-
-        setText("res-health-score", formatOptionalValue(healthScore, "%"));
-        setText("res-canopy-area", formatOptionalValue(canopyArea, " cm²"));
-        setText("res-water-need", formatOptionalValue(waterReq, " ml"));
-        setText("res-fert-dose", formatOptionalValue(fertDose, " g"));
-
-        const xaiEl = document.getElementById("res-xai-factor");
-        if (xaiEl) {
-            xaiEl.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles text-amber"></i> <span><strong>XAI Method:</strong> ${xaiMethod} | Symptom heatmap overlay generated</span>`;
-        }
-
-        const advisoryText = document.getElementById("res-advisory-text");
-        if (advisoryText) {
-            const tileInfo = (data.total_tiles ? ` Plant found in ${data.plant_tiles}/${data.total_tiles} image regions.` : "");
-            if (wasRejected) advisoryText.textContent = `${clfName}: ${data.reject_reason || "no plant in frame"}.${tileInfo} Retake with leaves filling more of the frame.`;
-            else if (wasUncertain) advisoryText.textContent = `${clfName}: ${data.reject_reason}.${tileInfo} Treat as indicative; retake closer and in focus for a confident reading.`;
-            else advisoryText.textContent = isDiseased
-                ? `${clfName} detected ${diseaseFormatted} (${confPct.toFixed(1)}%).${tileInfo} Consider targeted treatment of affected foliage.`
-                : `${clfName}: crop visual health assessment normal (${confPct.toFixed(1)}%).${tileInfo} Maintain the current irrigation schedule.`;
-        }
-
-        const heatmapCard = document.getElementById("res-heatmap-card");
-        const heatmapImg = document.getElementById("res-heatmap-img");
-        const methodTag = document.getElementById("res-method-tag");
-
-        if (methodTag) methodTag.innerText = xaiMethod;
-
-        if (heatmapUrl && heatmapImg) {
-            let fullHeatmapUrl = heatmapUrl;
-            if (heatmapUrl.startsWith("/")) {
-                fullHeatmapUrl = `${base}${heatmapUrl}`;
-            }
-            heatmapImg.src = fullHeatmapUrl;
-            if (heatmapCard) heatmapCard.style.display = "block";
-        } else if (heatmapCard) {
-            heatmapCard.style.display = "none";
-        }
-
-        setText("val-canopy", formatOptionalValue(canopyArea, " cm²"));
-        setText("val-health", formatOptionalValue(healthScore, "%"));
-        setText("mtl-t1", growthRate != null ? `+${growthRate} cm²/day` : "--");
-        setText("mtl-t2", formatOptionalValue(waterReq, " ml/day"));
-        setText("mtl-t3", formatOptionalValue(fertDose, " grams"));
-        setText("mtl-t4", diseaseFormatted);
-
-        if (data.explainable_ai?.shap_breakdown) {
-            renderSHAPList(data.explainable_ai.shap_breakdown);
-        }
-
-    } catch (err) {
-        console.warn("Backend offline, running browser client-side demo inference:", err);
-        // Realistic simulated client-side CV inference for GitHub Pages preview
-        if (resultsBox) resultsBox.style.display = "block";
-        const diseaseBadge = document.getElementById("res-disease-tag");
-        if (diseaseBadge) {
-            diseaseBadge.className = "disease-badge";
-            diseaseBadge.innerHTML = `<i class="fa-solid fa-shield-virus"></i> Tomato Healthy (Client Simulation)`;
-        }
-        setText("res-conf-val", "96.4% Confidence");
-        setText("res-water-need", "1,250 ml");
-        setText("res-fert-dose", "14.5 g");
-        
-        const xaiEl = document.getElementById("res-xai-factor");
-        if (xaiEl) {
-            xaiEl.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles text-amber"></i> <span><strong>XAI Method:</strong> Multi-Task GradCAM & OpenCV Canopy Masking</span>`;
-        }
-        const advisoryText = document.getElementById("res-advisory-text");
-        if (advisoryText) {
-            advisoryText.textContent = "Crop visual health assessment normal. Canopy density within expected vegetative parameters.";
-        }
-        setText("val-canopy", "412.0 cm²");
-        setText("val-health", "94%");
-        setText("mtl-t1", "+15.2 cm²/day");
-        setText("mtl-t2", "1,250 ml/day");
-        setText("mtl-t3", "14.5 grams");
-        setText("mtl-t4", "Healthy Foliage");
-        
-        renderSHAPList([
-            { feature: "Green Chromatic Coordinate (GCC)", impact: "+0.41", direction: "positive", desc: "Healthy chlorophyll concentration" },
-            { feature: "Canopy Area (Vision Segmentation)", impact: "+0.28", direction: "positive", desc: "Optimal leaf expansion index" },
-            { feature: "Lesion Ratio (Thresholding)", impact: "-0.02", direction: "negative", desc: "No detectable necrosis" }
-        ]);
-    } finally {
-        if (runBtn) {
-            runBtn.disabled = false;
-            runBtn.innerHTML = '<i class="fa-solid fa-bolt"></i> Step 2: Analyze Leaf (OpenCV Engine)';
+// Pass the file directly to the same-origin scanner. No uploads or storage.
+function loadLocalScanner(file) {
+    const frame = document.getElementById("local-scanner");
+    if (!frame.hasAttribute("src")) frame.src = "../image.html";
+    if (!file) return;
+    function deliver() {
+        const receiver = frame.contentWindow;
+        if (receiver.location.origin === window.location.origin) {
+            receiver.dispatchEvent(new CustomEvent("sezhil-photo", { detail: file }));
         }
     }
+    if (frame.contentDocument?.getElementById("scan")?.onclick) deliver();
+    else frame.addEventListener("load", deliver, { once: true });
 }
 
 // --- STAGE 3.3.3 IRRIGATION DECISION-SUPPORT TESTER ---

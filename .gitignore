@@ -1,0 +1,11 @@
+data/
+train/
+test/
+__pycache__/
+.env*
+*.local.*
+*.pem
+*credentials*.json
+node_modules/
+manifest.json
+*.log
